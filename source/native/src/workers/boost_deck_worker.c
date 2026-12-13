@@ -26,6 +26,7 @@ static unsigned number(const char *s, unsigned lo, unsigned hi) {
 #include "most/dsi_client.h"
 #include "most/most_link.h"
 #include "dct_temperature.h"
+#include "b57_oil.h"
 #include "f150_table.h"
 #include "dme_signal_table.h"
 #include "egs_signal_table.h"
@@ -214,6 +215,8 @@ int main(int argc, char **argv) {
     unsigned port = 6801, udp_port = BD_UDP_PORT, cycles = 0, count = 0, i;
     int demo = 0, sock, active = -1, no_trans = 0, session = 0, scanned = 0, transport = DIAG_AUTO, most_lost = 0;
     int dct=dct_temperature_enabled();
+    int b57_oil=ID6_B57_OIL;
+    enum b57_oil_state oil_state=OIL_OBD;
     struct diag_link link;
     struct diag_link_cfg cfg;
     pid_t parent = getppid();
@@ -256,6 +259,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--session")) session = 1;
         else if (!strcmp(argv[i], "--trace")) trace_reads = 1;
         else if (!strcmp(argv[i], "--no-trans")) no_trans = 1;
+        else if (!strcmp(argv[i], "--b57-oil")) b57_oil=1;
         else if (!strcmp(argv[i], "--dct-temp")) dct = 1;
         else if (!strcmp(argv[i], "--host") && i+1 < (unsigned)argc) host = argv[++i];
         else if (!strcmp(argv[i], "--port") && i+1 < (unsigned)argc) port = number(argv[++i],1,65535);
@@ -264,7 +268,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--transport") && i+1 < (unsigned)argc && !strcmp(argv[i+1], "auto")) ++i;
         else if (!strcmp(argv[i], "--transport") && i+1 < (unsigned)argc && !strcmp(argv[i+1], "hsfz")) { transport = DIAG_HSFZ; ++i; }
         else if (!strcmp(argv[i], "--transport") && i+1 < (unsigned)argc && !strcmp(argv[i+1], "most")) { transport = DIAG_MOST; ++i; }
-        else { fprintf(stderr, "Usage: %s (--host IPv4 | --demo) [--transport auto|hsfz|most] [--port 6801] [--udp-port 42860] [--cycles N] [--no-trans] [--trace] [--session]\n", argv[0]); return 2; }
+        else { fprintf(stderr, "Usage: %s (--host IPv4 | --demo) [--transport auto|hsfz|most] [--port 6801] [--udp-port 42860] [--cycles N] [--no-trans] [--diesel] [--b57-oil] [--trace] [--session]\n", argv[0]); return 2; }
     }
     if (host && demo) { fprintf(stderr, "Choose --host or --demo, never both.\n"); return 2; }
     if (!host && !demo && transport == DIAG_HSFZ) { fprintf(stderr, "--transport hsfz needs --host.\n"); return 2; }
@@ -431,7 +435,10 @@ int main(int argc, char **argv) {
                     continue;
                 }
                 unsigned negative = 0;
-                rc = k == BD_FUEL_RATE ? read_fuel_rate(&link,&check_fuel_support,&fuel_supported,&v,&negative) :
+                if (k==BD_OIL_TEMP && diesel && b57_oil && !diag_link_on_most(&link)) {
+                    rc=b57_read_oil(&link,&oil_state,500,&v,&negative);
+                    if (rc!=1) f.valid &= ~(1u<<k);
+                } else rc = k == BD_FUEL_RATE ? read_fuel_rate(&link,&check_fuel_support,&fuel_supported,&v,&negative) :
                                          read_pid(&link,obd_pids[i].pid,&v,&negative);
                 obd_due[i]=bd_mono_ms()+period;
                 if (rc == -3) { obd_failed_until[i]=bd_mono_ms()+read_retry_ms; continue; }

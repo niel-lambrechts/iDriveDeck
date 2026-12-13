@@ -27,7 +27,7 @@ assets: | build
 build:
 	mkdir -p build
 
-build/boost-deck: src/workers/boost_deck_worker.c src/common/dct_temperature.h $(WORKER_COMMON) | build
+build/boost-deck: src/workers/boost_deck_worker.c src/common/dct_temperature.h src/common/b57_oil.h $(WORKER_COMMON) | build
 	$(HOST_LINK) $(filter %.c,$^) -lm -o $@
 
 build/shift-deck: src/workers/shift_deck_worker.c $(WORKER_COMMON) | build
@@ -93,7 +93,7 @@ test-launch-records: build/test-launch-records build/test-launch-record-io
 	./build/test-launch-records
 	./build/test-launch-record-io
 
-build/warmdeck-collector: src/workers/warm_deck_worker.c src/common/dct_temperature.h src/ipc/warm_frame.h $(WORKER_COMMON) | build
+build/warmdeck-collector: src/workers/warm_deck_worker.c src/common/dct_temperature.h src/common/b57_oil.h src/ipc/warm_frame.h $(WORKER_COMMON) | build
 	$(HOST_LINK) $(filter %.c,$^) -lm -o $@
 
 build/test-warm-progress: tests/test_warm_progress.cpp src/plugins/warm_progress.h src/common/warm_units.h src/common/gauge_preferences.h src/ipc/warm_frame.h | build
@@ -174,6 +174,7 @@ test: check-reap build/xdrive-control build/boost-deck build/shift-deck build/mh
 	$(PYTHON) -B tests/test_udp_ports.py
 	$(PYTHON) -B tests/test_drive_apps.py
 	$(PYTHON) -B tests/test_warm_freshness.py
+	$(PYTHON) -B tests/test_b57_oil.py
 	$(PYTHON) -B tests/test_oneshot_most.py
 	$(PYTHON) -B tests/test_transport.py
 	$(MAKE) test-plugins

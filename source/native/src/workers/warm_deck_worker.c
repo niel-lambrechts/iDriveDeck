@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "diag_link.h"
 #include "dct_temperature.h"
+#include "b57_oil.h"
 #include "gauge_coexistence.h"
 #include "gauge_core.h"
 #include "warm_frame.h"
@@ -27,8 +28,11 @@ int main(int argc, char **argv) {
     struct diag_link link;
     unsigned cycles=0, count=0, next=0, udp_port=WARM_PORT;
     int dct=dct_temperature_enabled();
+    int b57_oil=ID6_B57_OIL;
+    enum b57_oil_state oil_state=OIL_OBD;
     for (int i=1;i<argc;++i) {
         if (!strcmp(argv[i],"--host") && i+1<argc && !cfg.host) cfg.host=argv[++i];
+        else if (!strcmp(argv[i],"--b57-oil")) b57_oil=1;
         else if (!strcmp(argv[i],"--dct-temp")) dct=1;
         else if ((!strcmp(argv[i],"--port") || !strcmp(argv[i],"--cycles") ||
                   !strcmp(argv[i],"--udp-port")) && i+1<argc) {
@@ -58,7 +62,10 @@ int main(int argc, char **argv) {
                 const unsigned signal=next;
                 next=(next+1)%WARM_COUNT;
                 const uint64_t started=bd_mono_ms();
-                const int status=signal==WARM_TRANS && dct ?
+                unsigned negative;
+                const int status=signal==WARM_OIL && b57_oil && !diag_link_on_most(&link) ?
+                    b57_read_oil(&link,&oil_state,450,&frame.celsius[signal],&negative) :
+                    signal==WARM_TRANS && dct ?
                     read_dct_temperature(&link,&frame.celsius[signal]) :
                     temperature(&link,signal,&frame.celsius[signal]);
                 frame.sample[signal]=status==1 ? started : 0;

@@ -33,6 +33,32 @@ complete warm-up estimate. The display estimates warm-up from measured trends
 and uses 85/75/40 °C as its own thresholds.
 
 
+## Experimental B57 oil temperature (WarmDeck and BoostDeck)
+
+Disabled by default. Pass `--b57-oil` to the worker for an HSFZ test.
+BoostDeck also requires `--diesel` and the oil temperature signal selected.
+For a dedicated test build, pass `-DID6_B57_OIL=1` to the two collector
+compile commands. Existing launchers, units and freshness rules are unchanged.
+
+On a parked G02 X4 M40d the DDE at address `12` returned `7F 01 12` to
+`01 5C` twice. Only this rejection triggers an identification read in the
+next scheduled oil slot. Only `62 F1 50 0F 1F E8` selects `22 45 17` on
+subsequent oil slots. A different index retains generic OBD. Restart the
+worker to clear the selection. A failed oil transaction never supplies a new
+temperature. MOST keeps the existing OBD path.
+
+| Reply | Candidate °C |
+| --- | ---: |
+| `62 45 17 4C E0` | 96.8 |
+| `62 45 17 48 44` | 85.0 |
+
+The [PR #274](https://github.com/inotbarnacle/iDriveDeck/pull/274) conversion
+uses two unsigned big-endian bytes divided by 100 minus 100 °C, bounded
+to −48…170 °C. Coolant was 96 °C in both samples, 126 seconds apart.
+Diagnostic mode changed between samples. Compare oil with a separate
+reference at cold and warm temperatures before enabling by default.
+The replay checks the protocol and arithmetic only.
+
 ## BoostDeck selectable OBD readings
 
 Oil temperature (`01 5C`) and module voltage (`01 42`) were checked on the F22 M240i in [PR #102](https://github.com/inotbarnacle/ID6_apps_prerelease/pull/102). The selectable readings also include RPM, speed, calculated load, manifold absolute pressure, air flow, throttle, barometric pressure, outside-air temperature, fuel rate, fuel level, and accelerator pedal. The [decoder](../native/src/common/gauge_core.c) specifies each [SAE J1979](https://doi.org/10.4271/J1979_201202) conversion. Unsupported or stale readings show a dash.
